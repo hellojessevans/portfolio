@@ -1,6 +1,7 @@
 ---
 title: "Favourite Brands"
 summary: "Redesigning the brand-following experience to increase engagement and drive revenue"
+tags: ["UX/UI"]
 company: "THE ICONIC"
 year: 2022
 role: "Lead Product Designer"

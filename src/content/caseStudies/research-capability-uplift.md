@@ -1,8 +1,9 @@
 ---
 title: "Research Capability Uplift"
 summary: "Embedding research practice into product teams"
+tags: ["Research", "Leadership"]
 company: "Nine"
-year: 2025
+year: "2024–2026"
 role: "Head of Product Design"
 order: 1
 ---

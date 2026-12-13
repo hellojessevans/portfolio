@@ -1,8 +1,9 @@
 ---
 title: "AI-Enabled Research"
 summary: "Human + AI: Running usability testing in 24 hours"
+tags: ["Research", "AI"]
 company: "Nine"
-year: 2025
+year: 2026
 role: "Head of Product Design"
 order: 2
 ---

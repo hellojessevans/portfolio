@@ -1,6 +1,7 @@
 ---
 title: "Design Capability Framework"
 summary: "Defining design practice and growth across Nine"
+tags: ["Leadership", "Strategy"]
 company: "Nine"
 year: 2024
 role: "Head of Product Design"

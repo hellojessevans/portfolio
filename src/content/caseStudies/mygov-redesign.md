@@ -1,6 +1,7 @@
 ---
 title: "myGov Redesign"
 summary: "Reimagining Australia's digital government platform with a COVID-19 pivot to live Beta"
+tags: ["UX/UI", "Research"]
 company: "Deloitte Digital"
 year: 2021
 role: "Experience Lead"

@@ -1,8 +1,9 @@
 ---
 title: "App Homepage Refresh"
 summary: "Shifting from marketing-heavy to personalised content, driving a 22% uplift in engagement"
+tags: ["UX/UI"]
 company: "THE ICONIC"
-year: 2022
+year: 2023
 role: "Lead Product Designer"
 order: 5
 ---

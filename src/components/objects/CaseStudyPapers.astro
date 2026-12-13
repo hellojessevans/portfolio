@@ -10,54 +10,36 @@ interface Props {
 const { x, y, rot = "0deg", scale = 1 } = Astro.props;
 const style = `--x:${x};--y:${y};--rot:${rot};--scale:${scale}`;
 
-const studies = (await getCollection("caseStudies")).sort(
+const allStudies = (await getCollection("caseStudies")).sort(
   (a, b) => a.data.order - b.data.order,
 );
 
+const topLevel = allStudies.filter((s) => !s.data.parent);
+const childrenOf = (parentSlug: string) =>
+  allStudies.filter((s) => s.data.parent === parentSlug);
+
+/* Show only the 4 most recent non-coming-soon studies in the radial fan */
+const getYear = (s: typeof topLevel[0]) => {
+  const y = s.data.year;
+  if (!y) return 0;
+  if (typeof y === "number") return y;
+  const m = String(y).match(/(\d{4})/g);
+  return m ? Math.max(...m.map(Number)) : 0;
+};
+const radialItems = topLevel
+  .filter((s) => !s.data.comingSoon)
+  .sort((a, b) => getYear(b) - getYear(a))
+  .slice(0, 4);
+
 /* pre-render markdown bodies for the overlay */
 const rendered = await Promise.all(
-  studies.map(async (s) => {
+  allStudies.map(async (s) => {
     const { Content } = await s.render();
     return { slug: s.slug, data: s.data, Content };
   }),
 );
 
-/* ---- radial pill positions (build-time) ----
-   Two concentric arcs with independent angle ranges so
-   same-ring pills are far enough apart to avoid overlap.
-   Inner ring (even indices): 5 pills, closer to folder.
-   Outer ring (odd indices):  4 pills, further out, offset. */
-const INNER_R = 310;
-const OUTER_R = 480;
-const COUNT = studies.length;
-const innerCount = Math.ceil(COUNT / 2);  // 5
-const outerCount = Math.floor(COUNT / 2); // 4
-
-const positions: { x: number; y: number }[] = new Array(COUNT);
-
-// Inner ring: arc 182°→340° (even indices)
-const innerStart = 182;
-const innerEnd = 340;
-const innerStep = (innerEnd - innerStart) / (innerCount - 1);
-for (let j = 0; j < innerCount; j++) {
-  const angle = innerStart + j * innerStep;
-  positions[j * 2] = {
-    x: Math.round(Math.cos((angle * Math.PI) / 180) * INNER_R),
-    y: Math.round(Math.sin((angle * Math.PI) / 180) * INNER_R),
-  };
-}
-
-// Outer ring: arc 215°→305° (odd indices, pushed out to avoid inner overlap)
-const outerStart = 215;
-const outerEnd = 305;
-const outerStep = (outerEnd - outerStart) / (outerCount - 1);
-for (let j = 0; j < outerCount; j++) {
-  const angle = outerStart + j * outerStep;
-  positions[j * 2 + 1] = {
-    x: Math.round(Math.cos((angle * Math.PI) / 180) * OUTER_R),
-    y: Math.round(Math.sin((angle * Math.PI) / 180) * OUTER_R),
-  };
-}
+/* ---- grid layout for 4 pills + view all ---- */
 ---
 
 <!-- backdrop (outside .object so position:fixed works) -------------------- -->
@@ -112,32 +94,49 @@ for (let j = 0; j < outerCount; j++) {
 
   <div class="radial-ring" data-radial-ring>
     <span class="radial-heading">Case Studies</span>
-    {studies.map((s, i) => (
+    {radialItems.map((s, i) => (
       <button
-        class:list={["radial-pill", { "radial-pill--disabled": s.data.comingSoon }]}
-        style={`--i:${i}; --pill-x:${positions[i].x}px; --pill-y:${positions[i].y}px;`}
-        data-cs-slug={s.data.comingSoon ? undefined : s.slug}
+        class="radial-pill"
+        style={`--i:${i};`}
+        data-cs-slug={s.slug}
         type="button"
-        disabled={s.data.comingSoon}
         tabindex="-1"
       >
-        {s.data.company && <span class="pill-company">{s.data.company}</span>}
+        <span class="pill-meta">
+          {s.data.company && <span class="pill-company">{s.data.company}</span>}
+          {s.data.year && <span class="pill-year">{s.data.year}</span>}
+        </span>
         <span class="pill-title">{s.data.title}</span>
-        {s.data.comingSoon && <span class="pill-coming-soon">Coming soon</span>}
+        <span class="pill-summary">{s.data.summary}</span>
       </button>
     ))}
+    <a class="radial-view-all" href="/case-studies" tabindex="-1">View all case studies &rarr;</a>
   </div>
 </div>
 
 <!-- full-screen overlay per case study ------------------------------------ -->
-{rendered.filter(({ data }) => !data.comingSoon).map(({ slug, data, Content }, idx, arr) => {
-  const prev = idx > 0 ? arr[idx - 1] : null;
-  const next = idx < arr.length - 1 ? arr[idx + 1] : null;
+{rendered.filter(({ data }) => !data.comingSoon).map(({ slug, data, Content }) => {
+  const isChild = !!data.parent;
+  const children = childrenOf(slug);
+  const hasChildren = children.length > 0;
+
+  /* pagination: only among siblings (top-level or same-parent) */
+  const siblings = rendered.filter(({ data: d }) =>
+    !d.comingSoon && d.parent === data.parent
+  );
+  const sibIdx = siblings.findIndex((s) => s.slug === slug);
+  const prev = sibIdx > 0 ? siblings[sibIdx - 1] : null;
+  const next = sibIdx < siblings.length - 1 ? siblings[sibIdx + 1] : null;
+
   return (
     <dialog class="cs-overlay" id={`cs-${slug}`} data-cs-overlay>
       <div class="cs-overlay-scroll">
         <nav class="cs-overlay-nav">
-          <button class="cs-back" type="button" data-cs-back>&larr; Case Studies</button>
+          {isChild ? (
+            <button class="cs-back" type="button" data-cs-nav={data.parent}>&larr; Back to program</button>
+          ) : (
+            <button class="cs-back" type="button" data-cs-back>&larr; Case Studies</button>
+          )}
           <button class="cs-overlay-close" type="button" aria-label="Close" data-cs-close>&times;</button>
         </nav>
 
@@ -157,6 +156,24 @@ for (let j = 0; j < outerCount; j++) {
 
         <div class="cs-overlay-body">
           <Content />
+
+          {hasChildren && (
+            <div class="cs-children">
+              {children.map((child) => (
+                <button
+                  class:list={["cs-child-card", { "cs-child-card--disabled": child.data.comingSoon }]}
+                  type="button"
+                  data-cs-nav={child.data.comingSoon ? undefined : child.slug}
+                  disabled={child.data.comingSoon}
+                >
+                  <span class="cs-child-title">{child.data.title}</span>
+                  <span class="cs-child-summary">{child.data.summary}</span>
+                  {child.data.comingSoon && <span class="cs-child-soon">Coming soon</span>}
+                  {!child.data.comingSoon && <span class="cs-child-arrow">&rarr;</span>}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <nav class="cs-pagination">
@@ -270,16 +287,22 @@ for (let j = 0; j < outerCount; j++) {
   /* ---- radial ring ---- */
   .radial-ring {
     position: absolute;
-    left: 100px;  /* center of 200px folder */
-    top: 80px;    /* center of 160px folder */
+    left: 50%;
+    bottom: 100%;
+    margin-bottom: 0.75rem;
     z-index: 1;
-    /* undo parent .object rotation and scale so pills are axis-aligned,
-       then shift left because folder sits at 70% from viewport left */
-    transform: rotate(calc(-1 * var(--rot, 0deg))) scale(calc(1 / var(--scale, 1))) translateX(-40px);
+    transform: rotate(calc(-1 * var(--rot, 0deg))) scale(calc(1 / var(--scale, 1))) translateX(-50%);
     pointer-events: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    width: max-content;
+    opacity: 0;
+    transition: opacity 250ms ease;
   }
   [data-open] .radial-ring {
     pointer-events: auto;
+    opacity: 1;
   }
 
   .radial-heading {
@@ -288,18 +311,6 @@ for (let j = 0; j < outerCount; j++) {
 
   /* ---- radial pills (push-btn style with chin, no bottom shadow) ---- */
   .radial-pill {
-    position: absolute;
-    left: 0;
-    top: 0;
-    /* closed state: centered at origin, invisible */
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 0;
-    /* close animation: reverse stagger (last pill first) */
-    --close-delay: calc((8 - var(--i, 0)) * 30ms);
-    transition:
-      transform 280ms ease-in var(--close-delay),
-      opacity 180ms ease var(--close-delay);
-
     /* push-btn visual style */
     display: flex;
     flex-direction: column;
@@ -309,11 +320,11 @@ for (let j = 0; j < outerCount; j++) {
     border: 2px solid var(--pink-border);
     border-radius: var(--radius);
     cursor: pointer;
-    white-space: nowrap;
     font-family: var(--font-mono);
     color: var(--pink-ink);
     text-align: center;
     transform-style: preserve-3d;
+    width: 240px;
   }
   /* 3D chin (no bottom shadow, just the chin face + border outline) */
   .radial-pill::before {
@@ -327,27 +338,10 @@ for (let j = 0; j < outerCount; j++) {
     transition: none;
   }
 
-  /* open state: spring-out to computed position */
-  [data-open] .radial-pill {
-    --open-delay: calc(var(--i, 0) * 55ms);
-    transform: translate(-50%, -50%) translate(var(--pill-x), var(--pill-y)) scale(1);
-    opacity: 1;
-    transition:
-      transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--open-delay),
-      opacity 220ms ease var(--open-delay);
-  }
-  /* after fan-out settles, use fast transitions for hover in/out */
-  [data-open].settled .radial-pill {
-    transition: transform 150ms var(--ease-push), background 150ms var(--ease-push);
-  }
-  [data-open] .radial-pill::before {
-    transition: transform 150ms var(--ease-push);
-  }
-
-  /* hover: push button DOWN into chin (150ms to match chin timing) */
+  /* hover: push button DOWN into chin */
   .radial-pill:hover {
     background: var(--pink-bg-hover);
-    transform: translate(-50%, -50%) translate(var(--pill-x), var(--pill-y)) scale(1) translateY(0.2em);
+    transform: translateY(0.2em);
     transition: transform 150ms var(--ease-push), background 150ms var(--ease-push);
   }
   .radial-pill:hover::before {
@@ -356,7 +350,7 @@ for (let j = 0; j < outerCount; j++) {
   /* active: fully pressed */
   .radial-pill:active {
     background: var(--pink-bg-hover);
-    transform: translate(-50%, -50%) translate(var(--pill-x), var(--pill-y)) scale(1) translateY(0.5em);
+    transform: translateY(0.5em);
     transition: transform 150ms var(--ease-push), background 150ms var(--ease-push);
   }
   .radial-pill:active::before {
@@ -365,6 +359,14 @@ for (let j = 0; j < outerCount; j++) {
   .radial-pill:focus-visible {
     outline: 2px solid var(--pink-border);
     outline-offset: 3px;
+  }
+
+  .pill-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    justify-content: center;
+    line-height: 1;
   }
 
   .pill-company {
@@ -376,6 +378,19 @@ for (let j = 0; j < outerCount; j++) {
     line-height: 1;
   }
 
+  .pill-year {
+    font-size: 0.55rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--pink-border);
+    line-height: 1;
+    opacity: 0.7;
+  }
+  .pill-company + .pill-year::before {
+    content: "·";
+    margin-right: 0.3em;
+  }
+
   .pill-title {
     font-family: var(--font-mono);
     font-size: 0.75rem;
@@ -384,6 +399,25 @@ for (let j = 0; j < outerCount; j++) {
     text-transform: uppercase;
     line-height: 1.2;
     color: var(--pink-ink);
+    white-space: nowrap;
+  }
+
+  .pill-summary {
+    font-size: 0.55rem;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--pink-ink);
+    opacity: 0.6;
+    margin-top: 2px;
+    white-space: normal;
+    display: none;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  [data-open] .pill-summary {
+    display: -webkit-box;
   }
 
   .pill-coming-soon {
@@ -396,23 +430,25 @@ for (let j = 0; j < outerCount; j++) {
     margin-top: 3px;
   }
 
-  /* disabled / coming-soon pill — flat (no chin) */
-  .radial-pill--disabled {
-    opacity: 0;
-    cursor: default;
+  .radial-view-all {
+    grid-column: 1 / -1;
+    justify-self: center;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--pink-border);
+    text-decoration: none;
+    padding: 0.6rem 1.25rem;
     background: var(--pink-bg);
-    border-color: #d4c4c9;
+    border: 2px solid var(--pink-border);
+    border-radius: var(--radius);
+    transition: color 150ms ease, background 150ms ease;
+    white-space: nowrap;
   }
-  .radial-pill--disabled::before {
-    display: none;
-  }
-  [data-open] .radial-pill--disabled {
-    opacity: 0.85;
-  }
-  .radial-pill--disabled:hover {
-    background: var(--pink-bg);
-    transform: translate(-50%, -50%) translate(var(--pill-x), var(--pill-y)) scale(1);
-    transition: none;
+  .radial-view-all:hover {
+    color: var(--pink-ink);
+    background: var(--pink-face);
   }
   .radial-pill--disabled .pill-company,
   .radial-pill--disabled .pill-title {
@@ -576,12 +612,317 @@ for (let j = 0; j < outerCount; j++) {
   .cs-overlay-body :global(a) {
     color: var(--accent);
   }
+  .cs-overlay-body :global(.impact-grid) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+    margin: 1.5rem 0 2rem;
+  }
+  .cs-overlay-body :global(.impact-card) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 1.5rem 1rem;
+    background: var(--pink-bg);
+    border: 2px solid var(--pink-border);
+    border-radius: var(--radius);
+    text-align: center;
+  }
+  .cs-overlay-body :global(.impact-value) {
+    font-family: var(--font-serif);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--pink-border);
+  }
+  .cs-overlay-body :global(.impact-label) {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+  }
   .cs-overlay-body :global(img) {
     display: block;
     max-width: 100%;
     border-radius: 8px;
     margin: 2rem 0;
     cursor: zoom-in;
+  }
+  .cs-overlay-body :global(.cs-image-row) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 2rem 0;
+  }
+  .cs-overlay-body :global(.cs-image-row img) {
+    margin: 0;
+  }
+  @media (max-width: 600px) {
+    .cs-overlay-body :global(.cs-image-row) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* quote callout — pink-bordered personal voice blocks */
+  .cs-overlay-body :global(.cs-quote) {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1.7;
+    padding: 1.5rem 1.75rem;
+    margin: 2rem 0;
+    border: 2px solid var(--pink-face);
+    border-radius: var(--radius);
+    background: var(--pink-bg);
+    color: var(--ink);
+  }
+
+  /* problem cards — 2x2 grid for "Why did this need to change?" */
+  .cs-overlay-body :global(.cs-problem-grid) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+    margin: 1.5rem 0 2rem;
+  }
+  .cs-overlay-body :global(.cs-problem-card) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.25rem;
+    background: var(--pink-face);
+    border-radius: var(--radius);
+  }
+  .cs-overlay-body :global(.cs-problem-card strong) {
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  .cs-overlay-body :global(.cs-problem-card span) {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+
+  /* role grid — info + stats side by side */
+  .cs-overlay-body :global(.cs-role-grid) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin: 1.5rem 0 2rem;
+    align-items: start;
+  }
+  .cs-overlay-body :global(.cs-role-info h3) {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin: 0 0 0.75rem;
+  }
+  .cs-overlay-body :global(.cs-role-info p) {
+    margin: 0 0 0.75rem;
+    font-size: 0.8rem;
+  }
+  .cs-overlay-body :global(.cs-role-info ul) {
+    margin: 0;
+    padding-left: 1.25rem;
+    font-size: 0.78rem;
+    line-height: 1.6;
+  }
+  .cs-overlay-body :global(.cs-role-info li) {
+    margin-bottom: 0.3rem;
+  }
+  .cs-overlay-body :global(.cs-role-stats) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .cs-overlay-body :global(.cs-stat) {
+    display: flex;
+    flex-direction: column;
+  }
+  .cs-overlay-body :global(.cs-stat-value) {
+    font-family: var(--font-mono);
+    font-size: 2.5rem;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--ink);
+  }
+  .cs-overlay-body :global(.cs-stat-label) {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--ink);
+  }
+
+  /* problem statement — HMW + stakeholder needs */
+  .cs-overlay-body :global(.cs-problem-statement) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin: 1.5rem 0 2rem;
+    align-items: start;
+  }
+  .cs-overlay-body :global(.cs-problem-hmw) {
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.6;
+  }
+  .cs-overlay-body :global(.cs-stakeholder-list) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .cs-overlay-body :global(.cs-stakeholder) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .cs-overlay-body :global(.cs-stakeholder strong) {
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .cs-overlay-body :global(.cs-stakeholder span) {
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+
+  /* approach list — Map/Compare/Connect items */
+  .cs-overlay-body :global(.cs-approach-list) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 1.5rem 0 2rem;
+  }
+  .cs-overlay-body :global(.cs-approach-item) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .cs-overlay-body :global(.cs-approach-item strong) {
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  .cs-overlay-body :global(.cs-approach-item span) {
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+
+  /* process flow — Map → Analyse → Recommend → ... */
+  .cs-overlay-body :global(.cs-process-flow) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1.5rem 0 1rem;
+  }
+  .cs-overlay-body :global(.cs-process-step) {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.4rem 0.75rem;
+    background: var(--pink-face);
+    border-radius: var(--radius);
+  }
+  .cs-overlay-body :global(.cs-process-arrow) {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+
+  /* evidence steps — tree test, survey, decision */
+  .cs-overlay-body :global(.cs-evidence-steps) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    margin: 1.5rem 0 2rem;
+  }
+  .cs-overlay-body :global(.cs-evidence-step h3) {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    margin: 0 0 0.75rem;
+    color: var(--ink-soft);
+  }
+  .cs-overlay-body :global(.cs-evidence-card) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 1rem;
+    background: var(--pink-face);
+    border-radius: var(--radius);
+    margin-bottom: 0.75rem;
+  }
+  .cs-overlay-body :global(.cs-evidence-card strong) {
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .cs-overlay-body :global(.cs-evidence-card span) {
+    font-size: 0.72rem;
+    color: var(--ink-soft);
+  }
+  .cs-overlay-body :global(.cs-evidence-step p) {
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    margin: 0;
+  }
+
+  /* outcome grid — stats + benefits */
+  .cs-overlay-body :global(.cs-outcome-grid) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin: 1.5rem 0 2rem;
+    align-items: start;
+  }
+  .cs-overlay-body :global(.cs-outcome-stats) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .cs-overlay-body :global(.cs-outcome-big) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .cs-overlay-body :global(.cs-outcome-big strong) {
+    font-family: var(--font-mono);
+    font-size: 1.5rem;
+    font-weight: 900;
+    line-height: 1.2;
+  }
+  .cs-overlay-body :global(.cs-outcome-big span) {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+  .cs-overlay-body :global(.cs-outcome-benefits) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .cs-overlay-body :global(.cs-outcome-benefit) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .cs-overlay-body :global(.cs-outcome-benefit strong) {
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .cs-overlay-body :global(.cs-outcome-benefit span) {
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+
+  /* mobile: stack grids into single columns */
+  @media (max-width: 640px) {
+    .cs-overlay-body :global(.cs-problem-grid),
+    .cs-overlay-body :global(.cs-role-grid),
+    .cs-overlay-body :global(.cs-problem-statement),
+    .cs-overlay-body :global(.cs-outcome-grid),
+    .cs-overlay-body :global(.cs-evidence-steps) {
+      grid-template-columns: 1fr;
+    }
   }
 
   /* lightbox zoom (global because element is created dynamically) */
@@ -599,7 +940,7 @@ for (let j = 0; j < outerCount; j++) {
     align-items: center;
     justify-content: center;
     background: rgba(0, 0, 0, 0.85);
-    cursor: zoom-out;
+    cursor: default;
     animation: lbFadeIn 200ms ease;
     transition: opacity 150ms ease;
   }
@@ -615,6 +956,43 @@ for (let j = 0; j < outerCount; j++) {
     max-height: 92vh;
     object-fit: contain;
     border-radius: 4px;
+    transform-origin: center center;
+    transition: transform 200ms ease;
+    cursor: grab;
+  }
+  :global(.cs-lightbox img.cs-lb-dragging) {
+    cursor: grabbing;
+    transition: none;
+  }
+  :global(.cs-lightbox img.cs-lb-zoomed) {
+    max-width: none;
+    max-height: none;
+  }
+  :global(.cs-lightbox-controls) {
+    position: fixed;
+    top: 1.25rem;
+    right: 1.25rem;
+    display: flex;
+    gap: 0.5rem;
+    z-index: 1;
+  }
+  :global(.cs-lightbox-controls button) {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    font-size: 1.25rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 150ms ease;
+    font-family: var(--font-mono);
+  }
+  :global(.cs-lightbox-controls button:hover) {
+    background: rgba(255, 255, 255, 0.3);
   }
 
   /* ---- prev / next pagination ---- */
@@ -672,6 +1050,71 @@ for (let j = 0; j < outerCount; j++) {
     color: var(--ink);
   }
 
+  /* ---- child case study cards ---- */
+  .cs-children {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 2.5rem;
+  }
+  .cs-child-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--pink-bg);
+    border: 2px solid var(--pink-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    text-align: left;
+    font-family: var(--font-mono);
+    transition: background 150ms ease, transform 150ms ease;
+    position: relative;
+  }
+  .cs-child-card:hover {
+    background: var(--pink-bg-hover);
+    transform: translateY(-1px);
+  }
+  .cs-child-card--disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+  .cs-child-card--disabled:hover {
+    background: var(--pink-bg);
+    transform: none;
+  }
+  .cs-child-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--pink-ink);
+    letter-spacing: 0.03em;
+  }
+  .cs-child-summary {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .cs-child-soon {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pink-border);
+    margin-top: 0.25rem;
+  }
+  .cs-child-arrow {
+    position: absolute;
+    right: 1.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1rem;
+    color: var(--pink-border);
+    transition: transform 150ms ease;
+  }
+  .cs-child-card:hover .cs-child-arrow {
+    transform: translateY(-50%) translateX(3px);
+  }
+
   /* ---- mobile: tap-to-open overlay list ---- */
   @media (max-width: 899px), (pointer: coarse) {
     .case-folder-wrap {
@@ -681,8 +1124,8 @@ for (let j = 0; j < outerCount; j++) {
       z-index: auto !important;
     }
     .case-folder {
-      width: 200px;
-      height: 160px;
+      width: 260px;
+      height: 208px;
       transform: rotate(-2deg);
     }
 
@@ -709,6 +1152,8 @@ for (let j = 0; j < outerCount; j++) {
       position: fixed;
       left: 50%;
       top: 50%;
+      bottom: auto;
+      margin-bottom: 0;
       transform: translate(-50%, -50%);
       display: flex;
       flex-direction: column;
@@ -760,6 +1205,34 @@ for (let j = 0; j < outerCount; j++) {
     }
     [data-open] .radial-pill--disabled {
       opacity: 0.85;
+    }
+
+    .pill-summary {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-size: 0.65rem;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+      line-height: 1.4;
+      color: var(--pink-ink);
+      opacity: 0.6;
+      margin-top: 4px;
+      white-space: normal;
+    }
+
+    .pill-meta {
+      justify-content: center;
+    }
+
+    .radial-view-all {
+      position: static;
+      transform: none !important;
+      opacity: 1;
+      pointer-events: auto;
+      margin-top: 0.5rem;
     }
 
     /* overlay responsive padding */
@@ -886,7 +1359,7 @@ for (let j = 0; j < outerCount; j++) {
     });
   });
 
-  /* lightbox: click image to zoom, click again to close */
+  /* lightbox: click image to zoom, scroll to zoom further, drag to pan */
   function closeLightbox(lb: HTMLDialogElement) {
     lb.style.opacity = "0";
     setTimeout(() => { lb.close(); lb.remove(); }, 150);
@@ -896,11 +1369,126 @@ for (let j = 0; j < outerCount; j++) {
     img.addEventListener("click", () => {
       const lb = document.createElement("dialog");
       lb.className = "cs-lightbox";
+
+      const controls = document.createElement("div");
+      controls.className = "cs-lightbox-controls";
+
+      const zoomInBtn = document.createElement("button");
+      zoomInBtn.setAttribute("aria-label", "Zoom in");
+      zoomInBtn.textContent = "+";
+      controls.appendChild(zoomInBtn);
+
+      const zoomOutBtn = document.createElement("button");
+      zoomOutBtn.setAttribute("aria-label", "Zoom out");
+      zoomOutBtn.textContent = "−";
+      controls.appendChild(zoomOutBtn);
+
+      const closeBtn = document.createElement("button");
+      closeBtn.setAttribute("aria-label", "Close");
+      closeBtn.innerHTML = "&times;";
+      controls.appendChild(closeBtn);
+
+      closeBtn.addEventListener("click", (e) => { e.stopPropagation(); closeLightbox(lb); });
+      lb.appendChild(controls);
+
       const clone = document.createElement("img");
       clone.src = (img as HTMLImageElement).src;
       clone.alt = (img as HTMLImageElement).alt;
       lb.appendChild(clone);
-      lb.addEventListener("click", () => closeLightbox(lb));
+
+      let scale = 1;
+      let tx = 0;
+      let ty = 0;
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let startTx = 0;
+      let startTy = 0;
+
+      function applyTransform() {
+        clone.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+        if (scale > 1) {
+          clone.classList.add("cs-lb-zoomed");
+        } else {
+          clone.classList.remove("cs-lb-zoomed");
+        }
+      }
+
+      function zoomTo(newScale: number, cx = 0, cy = 0) {
+        newScale = Math.min(Math.max(newScale, 1), 6);
+        if (newScale !== scale) {
+          tx -= cx * (newScale / scale - 1);
+          ty -= cy * (newScale / scale - 1);
+          scale = newScale;
+        }
+        if (scale <= 1) { tx = 0; ty = 0; scale = 1; }
+        applyTransform();
+      }
+
+      zoomInBtn.addEventListener("click", (e) => { e.stopPropagation(); zoomTo(scale * 1.2); });
+      zoomOutBtn.addEventListener("click", (e) => { e.stopPropagation(); zoomTo(scale / 1.2); });
+
+      clone.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const factor = 1 + Math.min(Math.abs(e.deltaY), 50) * 0.004;
+        const newScale = e.deltaY > 0 ? scale / factor : scale * factor;
+        const rect = clone.getBoundingClientRect();
+        const cx = e.clientX - rect.left - rect.width / 2;
+        const cy = e.clientY - rect.top - rect.height / 2;
+        zoomTo(newScale, cx, cy);
+      }, { passive: false });
+
+      clone.addEventListener("mousedown", (e) => {
+        if (scale <= 1) return;
+        e.preventDefault();
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startTx = tx;
+        startTy = ty;
+        clone.classList.add("cs-lb-dragging");
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!dragging) return;
+        tx = startTx + (e.clientX - startX);
+        ty = startTy + (e.clientY - startY);
+        applyTransform();
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (dragging) {
+          dragging = false;
+          clone.classList.remove("cs-lb-dragging");
+        }
+      });
+
+      clone.addEventListener("dblclick", (e) => {
+        e.stopPropagation();
+        if (scale > 1) {
+          scale = 1; tx = 0; ty = 0;
+        } else {
+          scale = 3;
+          const rect = clone.getBoundingClientRect();
+          tx = -(e.clientX - rect.left - rect.width / 2) * 2;
+          ty = -(e.clientY - rect.top - rect.height / 2) * 2;
+        }
+        applyTransform();
+      });
+
+      clone.addEventListener("click", (e) => e.stopPropagation());
+
+      lb.addEventListener("click", (e) => {
+        if (e.target === lb && !dragging) {
+          if (scale > 1) {
+            scale = 1; tx = 0; ty = 0;
+            applyTransform();
+          } else {
+            closeLightbox(lb);
+          }
+        }
+      });
       lb.addEventListener("cancel", (e) => { e.preventDefault(); closeLightbox(lb); });
       document.body.appendChild(lb);
       lb.showModal();

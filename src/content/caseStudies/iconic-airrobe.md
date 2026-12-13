@@ -1,6 +1,7 @@
 ---
 title: "TI x AirRobe"
 summary: "Designing a resale experience for past purchases, to introduce circular fashion"
+tags: ["UX/UI", "Strategy"]
 company: "THE ICONIC"
 year: 2022
 role: "Lead Product Designer"

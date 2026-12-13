@@ -43,11 +43,13 @@ const caseStudies = defineCollection({
     title: z.string(),
     summary: z.string(),
     company: z.string().optional(),
-    year: z.number().int().optional(),
+    year: z.union([z.number().int(), z.string()]).optional(),
     role: z.string().optional(),
     href: z.string().url().optional(),
     comingSoon: z.boolean().optional(),
+    tags: z.array(z.string()).default([]),
     order: z.number().int().default(0),
+    parent: z.string().optional(),
   }),
 });
 

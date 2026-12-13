@@ -1,8 +1,9 @@
 ---
 title: "Vodafone Transformation"
 summary: "Leading a team through Vodafone Australia's digital and brand transformation"
+tags: ["UX/UI", "Leadership"]
 company: "Deloitte Digital"
-year: 2020
+year: 2019
 role: "UX Lead"
 order: 9
 ---
