@@ -158,6 +158,11 @@ body {
   .garden         { order: 6; }
   .colophon       { order: 7; }
 
+  /* extra bottom space for always-visible labels (absolutely positioned) */
+  .object[data-label-visible] {
+    margin-bottom: 0.75rem;
+  }
+
   /* subtle tilts for practice folders */
   .practice-row .object:first-child  { transform: rotate(-2deg) !important; }
   .practice-row .object:last-child   { transform: rotate(2deg) !important; }
@@ -267,7 +272,8 @@ body.is-ready .stage .object:nth-of-type(9) { transition-delay: 560ms; }
   transition: opacity 320ms var(--ease-out-smooth), transform 320ms var(--ease-out-smooth);
 }
 
-.object:hover[data-label]::after {
+.object:hover[data-label]::after,
+.object[data-label-visible]::after {
   opacity: 1;
   transform: translate(-50%, 6px);
 }

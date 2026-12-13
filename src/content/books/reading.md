@@ -1,8 +1,9 @@
 ---
 challengeYear: 2026
 challengeGoal: 30
-read: 21
+read: 54
 currentlyReading:
-  title: "Caught Up"
-  author: "Liz Tomforde"
+  title: "Fever Dream"
+  author: "Elsie Silver"
+  goodreadsUrl: "https://www.goodreads.com/book/show/230897009-fever-dream"
 ---

@@ -20,31 +20,24 @@ contacts:
   - label: My CV
     href: "/cv.pdf"
     download: "Jess Taylor CV 2026.pdf"
-# Ratings pulled from the AU App Store (2026-05-16). Icons link to the store listing.
 apps:
   - name: "The Sydney Morning Herald"
     icon: "/art/apps/smh.png"
-    rating: 4.2
-    url: "https://apps.apple.com/au/app/the-sydney-morning-herald/id1411569831"
+    url: "https://www.smh.com.au"
   - name: "The Age"
     icon: "/art/apps/age.png"
-    rating: 4.0
-    url: "https://apps.apple.com/au/app/the-age/id1411569220"
+    url: "https://www.theage.com.au"
   - name: "nine.com.au"
     icon: "/art/apps/nine.png"
-    rating: 4.5
-    url: "https://apps.apple.com/au/app/9news/id1010533727"
+    url: "https://www.nine.com.au"
   - name: "Good Food"
     icon: "/art/apps/goodfood.png"
-    rating: 4.7
-    url: "https://apps.apple.com/au/app/good-food/id6472001316"
-  - name: "THE ICONIC"
-    icon: "/art/apps/iconic.png"
-    rating: 4.9
-    url: "https://apps.apple.com/au/app/the-iconic-fashion-shopping/id686483021"
+    url: "https://www.goodfood.com.au"
   - name: "Australian Financial Review"
     icon: "/art/apps/afr.png"
-    rating: 2.3
-    url: "https://apps.apple.com/au/app/australian-financial-review/id524599864"
+    url: "https://www.afr.com"
+  - name: "THE ICONIC"
+    icon: "/art/apps/iconic.png"
+    url: "https://www.theiconic.com.au"
 ---
 

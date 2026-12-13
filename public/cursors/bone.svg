@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="iso-8859-1"?>
+<!-- bone cursor — site mauve -->
+<svg fill="#b18597" height="32" width="32" version="1.1" xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 32 32" xml:space="preserve">
+  <g transform="rotate(-45, 16, 16)">
+    <rect x="12" y="8" width="8" height="16" rx="1" />
+    <circle cx="12" cy="8" r="4" />
+    <circle cx="20" cy="8" r="4" />
+    <circle cx="12" cy="24" r="4" />
+    <circle cx="20" cy="24" r="4" />
+  </g>
+</svg>

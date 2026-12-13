@@ -64,7 +64,7 @@ for (let j = 0; j < outerCount; j++) {
 <div class="radial-backdrop" data-radial-backdrop></div>
 
 <!-- folder + radial menu -------------------------------------------------- -->
-<div class="object case-folder-wrap" style={style} data-folder-wrap data-label="Case Studies">
+<div class="object case-folder-wrap" style={style} data-folder-wrap>
   <button
     class="case-folder"
     data-case-folder
@@ -94,11 +94,19 @@ for (let j = 0; j < outerCount; j++) {
       <path
         class="folder-front"
         d="M10 64 L150 64 Q158 64 158 72 L158 128 Q158 136 150 136 L10 136 Q2 136 2 128 L2 72 Q2 64 10 64 Z"
-        fill="#f9c4d2"
+        fill="#fff0f0"
       />
       {/* detail lines on front */}
       <line x1="26" y1="82" x2="62" y2="82" stroke-width="1.4" stroke-opacity="0.4" />
       <line x1="26" y1="92" x2="50" y2="92" stroke-width="1.4" stroke-opacity="0.3" />
+      {/* label on front */}
+      <text
+        class="folder-label"
+        x="80"
+        y="116"
+        text-anchor="middle"
+        stroke="none"
+      >Case Studies</text>
     </svg>
   </button>
 
@@ -196,15 +204,18 @@ for (let j = 0; j < outerCount; j++) {
     /* neutralise global .object hover-scale */
     transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--scale, 1));
   }
-  /* counteract parent scale so label matches other objects */
-  .case-folder-wrap[data-label]::after {
-    transform: translate(-50%, 0) scale(calc(1 / var(--scale, 1)));
-  }
-  .case-folder-wrap:hover[data-label]::after {
-    transform: translate(-50%, 6px) scale(calc(1 / var(--scale, 1)));
-  }
   .case-folder-wrap[data-open] {
     z-index: 100;
+  }
+
+  /* ---- folder label text ---- */
+  .folder-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    fill: var(--pink-ink);
   }
 
   /* ---- folder button ---- */
@@ -217,6 +228,15 @@ for (let j = 0; j < outerCount; j++) {
     padding: 0;
     cursor: pointer;
     z-index: 2;
+    transition: transform 150ms var(--ease-push);
+  }
+
+  /* hover: depress */
+  .case-folder:hover {
+    transform: translateY(3px);
+  }
+  .case-folder:active {
+    transform: translateY(5px);
   }
 
   .folder-svg {
@@ -224,13 +244,8 @@ for (let j = 0; j < outerCount; j++) {
     width: 100%;
     height: 100%;
     overflow: visible;
-    filter: drop-shadow(0 4px 6px rgba(80, 50, 62, 0.15));
-    transition: filter 300ms ease;
     pointer-events: none;
-  }
-  .case-folder:hover .folder-svg,
-  [data-open] .folder-svg {
-    filter: drop-shadow(0 6px 10px rgba(80, 50, 62, 0.22));
+    position: relative;
   }
 
   .paper {
@@ -669,10 +684,6 @@ for (let j = 0; j < outerCount; j++) {
       width: 200px;
       height: 160px;
       transform: rotate(-2deg);
-    }
-
-    .case-folder-wrap[data-label]::after {
-      display: none;
     }
 
     .radial-heading {

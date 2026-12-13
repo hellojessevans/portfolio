@@ -65,7 +65,7 @@ const body = intro!.body ?? "";
       <section class="credits" aria-label="Lead designer for">
         <p class="credits-label">Lead designer for</p>
         <ul class="apps">
-          {apps.map((a: { name: string; icon: string; rating?: number; url?: string }) => (
+          {apps.map((a: { name: string; icon: string; url?: string }) => (
             <li class="app">
               {a.url ? (
                 <a
@@ -73,24 +73,12 @@ const body = intro!.body ?? "";
                   href={a.url}
                   target="_blank"
                   rel="noopener"
-                  aria-label={`${a.name} on the App Store${a.rating != null ? ` — rated ${a.rating.toFixed(1)}` : ""}`}
+                  aria-label={a.name}
                 >
                   <img src={a.icon} alt={a.name} width="46" height="46" loading="lazy" />
                 </a>
               ) : (
                 <img src={a.icon} alt={a.name} width="46" height="46" loading="lazy" />
-              )}
-              {a.rating != null && (
-                <span class="app-rating" aria-hidden="true">
-                  <span class="star">★</span>
-                  {a.rating.toFixed(1)}
-                </span>
-              )}
-              {!a.url && (
-                <span class="sr-only">
-                  {a.name}
-                  {a.rating != null && ` — App Store rating ${a.rating.toFixed(1)}`}
-                </span>
               )}
             </li>
           ))}
@@ -295,45 +283,6 @@ const body = intro!.body ?? "";
   .app:focus-within img {
     transform: translateY(-3px);
     box-shadow: 0 6px 14px -6px rgba(80, 50, 62, 0.4);
-  }
-
-  .app-rating {
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 50%;
-    transform: translate(-50%, 4px);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25em;
-    padding: 0.35em 0.6em;
-    background: var(--pink-bg);
-    border: 2px solid var(--pink-border);
-    border-radius: 999px;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--pink-ink);
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition:
-      opacity 220ms var(--ease-out-smooth),
-      transform 220ms var(--ease-out-smooth);
-  }
-  .app:hover .app-rating,
-  .app:focus-within .app-rating {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  .app-rating .star {
-    display: inline-flex;
-    align-items: center;
-    color: var(--pink-border);
-    font-size: 1.5em;
-    line-height: 0;
-    /* optical lift — the glyph paints low within its box vs the digits */
-    transform: translateY(-0.09em);
   }
 
   .sr-only {

@@ -31,7 +31,7 @@ function leafPath(attachY: number, dir: 1 | -1, size: number): string {
 }
 ---
 
-<div class="object garden" style={style} data-garden data-label="Water me" role="group" aria-label="Plant — tap to water">
+<div class="object garden" style={style} data-garden data-label="Water me" data-label-visible role="group" aria-label="Plant — tap to water">
   <button
     type="button"
     class="plant-area"
@@ -227,7 +227,7 @@ function leafPath(attachY: number, dir: 1 | -1, size: number): string {
 
   @media (max-width: 899px), (pointer: coarse) {
     .garden[data-label]::after {
-      display: none;
+      display: block;
     }
     .garden {
       width: auto;

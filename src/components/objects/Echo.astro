@@ -9,7 +9,7 @@ const { x, y, rot = "0deg", scale = 1 } = Astro.props;
 const style = `--x:${x};--y:${y};--rot:${rot};--scale:${scale}`;
 ---
 
-<button class="object echo" style={style} data-label="Feed Echo" data-echo aria-label="Feed Echo the dog">
+<button class="object echo" style={style} data-label="Feed Echo" data-label-visible data-echo aria-label="Feed Echo the dog">
   <span class="echo-bob" data-echo-bob>
     <img src="/art/echo-v2.png" alt="Echo, a sketch of a spaniel" width="180" height="220" />
   </span>
@@ -23,10 +23,7 @@ const style = `--x:${x};--y:${y};--rot:${rot};--scale:${scale}`;
     background: none;
     border: none;
     padding: 0;
-    position: absolute;
-    left: var(--x, 50%);
-    top: var(--y, 50%);
-    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--scale, 1));
+    cursor: url("/cursors/bone.svg") 16 16, pointer;
   }
   .echo-bob {
     display: block;
@@ -39,8 +36,6 @@ const style = `--x:${x};--y:${y};--rot:${rot};--scale:${scale}`;
     height: auto;
     user-select: none;
     -webkit-user-drag: none;
-    /* transparent PNG drawn straight onto the page — no shadow, so it
-       reads as sketched into the background */
   }
   .treat {
     position: absolute;
@@ -57,9 +52,6 @@ const style = `--x:${x};--y:${y};--rot:${rot};--scale:${scale}`;
       width: 160px;
       height: 190px;
     }
-    .echo[data-label]::after {
-      display: none;
-    }
   }
 </style>
 
@@ -69,7 +61,8 @@ const style = `--x:${x};--y:${y};--rot:${rot};--scale:${scale}`;
 
   document.querySelectorAll<HTMLButtonElement>("[data-echo]").forEach((btn) => {
     const bob = btn.querySelector("[data-echo-bob]");
-    const treat = btn.querySelector("[data-echo-treat]");
+    const treat = btn.querySelector<HTMLElement>("[data-echo-treat]");
+
     btn.addEventListener("click", () => {
       try { play("bark"); } catch {}
       if (bob) {

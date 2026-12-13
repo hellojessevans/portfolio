@@ -30,7 +30,6 @@ const bio = defineCollection({
         z.object({
           name: z.string(),
           icon: z.string(),
-          rating: z.number().optional(),
           url: z.string().optional(),
         }),
       )
@@ -59,7 +58,7 @@ const books = defineCollection({
     challengeGoal: z.number().int(),
     read: z.number().int(),
     currentlyReading: z
-      .object({ title: z.string(), author: z.string() })
+      .object({ title: z.string(), author: z.string(), goodreadsUrl: z.string().url().optional() })
       .optional(),
   }),
 });
